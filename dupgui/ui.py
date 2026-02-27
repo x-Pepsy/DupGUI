@@ -624,6 +624,10 @@ class DupGUIApp(tk.Tk):
             return
         dest = Path(base) / f"DupGUI_Quarantine_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         plan = plan_group_actions(groups, action="move", move_root=dest)
+        file_count = sum(1 for _g in groups for _f in _g.non_kept())
+        total_bytes = sum(f.size for g in groups for f in g.non_kept())
+        if not messagebox.askyesno("DupGUI", self._i18n.t("dlg_quarantine_confirm", files=file_count, size=_human_size(total_bytes), dest=dest)):
+            return
         executed = execute_plan(plan)
         log_path = write_log(executed, dest)
         self._set_status(self._i18n.t("msg_quarantine_done", log=log_path))
@@ -634,7 +638,9 @@ class DupGUIApp(tk.Tk):
         if not groups:
             messagebox.showinfo("DupGUI", self._i18n.t("msg_no_ready_groups"))
             return
-        if not messagebox.askyesno("DupGUI", self._i18n.t("dlg_delete_confirm")):
+        file_count = sum(1 for _g in groups for _f in _g.non_kept())
+        total_bytes = sum(f.size for g in groups for f in g.non_kept())
+        if not messagebox.askyesno("DupGUI", self._i18n.t("dlg_delete_confirm", files=file_count, size=_human_size(total_bytes))):
             return
         plan = plan_group_actions(groups, action="delete")
         executed = execute_plan(plan)
@@ -648,7 +654,9 @@ class DupGUIApp(tk.Tk):
         if not groups:
             messagebox.showinfo("DupGUI", self._i18n.t("msg_no_ready_groups"))
             return
-        if not messagebox.askyesno("DupGUI", self._i18n.t("dlg_hardlink_confirm")):
+        file_count = sum(1 for _g in groups for _f in _g.non_kept())
+        total_bytes = sum(f.size for g in groups for f in g.non_kept())
+        if not messagebox.askyesno("DupGUI", self._i18n.t("dlg_hardlink_confirm", files=file_count, size=_human_size(total_bytes))):
             return
         plan = plan_group_actions(groups, action="hardlink_replace")
         executed = execute_plan(plan)
