@@ -61,6 +61,7 @@ class DupGUIApp(tk.Tk):
         self._hash_algo_var = tk.StringVar(value="blake2b")
         self._include_subfolders_var = tk.BooleanVar(value=True)
         self._follow_symlinks_var = tk.BooleanVar(value=False)
+        self._cross_roots_only_var = tk.BooleanVar(value=False)
         self._min_size_kb_var = tk.StringVar(value="1")
         self._exts_var = tk.StringVar(value="")
         self._exclude_var = tk.StringVar(value="")
@@ -169,6 +170,7 @@ class DupGUIApp(tk.Tk):
 
         ttk.Checkbutton(opts, text=self._i18n.t("include_subfolders"), variable=self._include_subfolders_var).grid(row=0, column=0, sticky=W)
         ttk.Checkbutton(opts, text=self._i18n.t("follow_symlinks"), variable=self._follow_symlinks_var).grid(row=1, column=0, sticky=W)
+        ttk.Checkbutton(opts, text=self._i18n.t("cross_roots_only"), variable=self._cross_roots_only_var).grid(row=3, column=0, sticky=W)
 
         ttk.Label(opts, text=self._i18n.t("min_size_kb")).grid(row=0, column=1, padx=(12, 4), sticky=W)
         ttk.Entry(opts, textvariable=self._min_size_kb_var, width=10).grid(row=0, column=2, sticky=W)
@@ -349,6 +351,7 @@ class DupGUIApp(tk.Tk):
             roots=list(self._roots),
             include_subfolders=bool(self._include_subfolders_var.get()),
             follow_symlinks=bool(self._follow_symlinks_var.get()),
+            cross_roots_only=bool(self._cross_roots_only_var.get()),
             min_size_bytes=max(1, min_kb * 1024),
             include_extensions=include_exts,
             exclude_globs=exclude_globs,

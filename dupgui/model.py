@@ -22,6 +22,7 @@ class ScanConfig:
     roots: Sequence[RootSpec]
     include_subfolders: bool = True
     follow_symlinks: bool = False
+    cross_roots_only: bool = False
     min_size_bytes: int = 1
     include_extensions: tuple[str, ...] = ()
     exclude_globs: tuple[str, ...] = ()

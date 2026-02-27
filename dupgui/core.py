@@ -183,5 +183,8 @@ class DuplicateFinder:
             files_sorted = sorted(files, key=lambda f: (f.root_priority, f.root_label.lower(), str(f.path).lower()))
             groups.append(DuplicateGroup(digest=digest, files=files_sorted))
 
+        if config.cross_roots_only:
+            groups = [g for g in groups if len({f.root_label for f in g.files}) > 1]
+
         groups.sort(key=lambda g: (-len(g.files), -g.files[0].size, g.digest))
         return FindResult(groups=groups, scanned_files=len(all_files), scanned_bytes=scanned_bytes, errors=errors)
