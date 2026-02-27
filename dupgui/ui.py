@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import queue
+import subprocess
 import threading
+import sys
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -286,6 +289,11 @@ class DupGUIApp(tk.Tk):
         files_scroll.pack(side=RIGHT, fill=Y)
 
         self._files_tree.bind("<Double-1>", lambda _e: self._toggle_keep_for_selected_file())
+        self._files_tree.bind("<Button-3>", self._on_files_right_click)
+
+        self._files_ctx = tk.Menu(self, tearoff=False)
+        self._files_ctx.add_command(label=self._i18n.t("ctx_open_file"), command=self._open_selected_file)
+        self._files_ctx.add_command(label=self._i18n.t("ctx_open_folder"), command=self._open_selected_file_folder)
 
         bottom = ttk.Frame(outer)
         bottom.pack(fill=X, pady=(10, 0))
@@ -551,6 +559,57 @@ class DupGUIApp(tk.Tk):
         self._selected_group.set_kept(path)
         self._render_groups()
         self._render_files(self._selected_group)
+
+    def _on_files_right_click(self, event) -> None:
+        row = self._files_tree.identify_row(event.y)
+        if row:
+            self._files_tree.selection_set(row)
+        try:
+            self._files_ctx.tk_popup(event.x_root, event.y_root)
+        finally:
+            self._files_ctx.grab_release()
+
+    def _selected_file_path(self) -> Path | None:
+        if not self._selected_group:
+            return None
+        sel = self._files_tree.selection()
+        if not sel:
+            return None
+        try:
+            idx = int(sel[0]) - 1
+        except ValueError:
+            return None
+        if idx < 0 or idx >= len(self._selected_group.files):
+            return None
+        return self._selected_group.files[idx].path
+
+    def _open_selected_file(self) -> None:
+        p = self._selected_file_path()
+        if p is None:
+            messagebox.showinfo("DupGUI", self._i18n.t("msg_no_file_selected"))
+            return
+        try:
+            if os.name == "nt":
+                os.startfile(str(p))
+            else:
+                opener = "open" if sys.platform == "darwin" else "xdg-open"
+                subprocess.run([opener, str(p)], check=False)
+        except Exception as e:
+            messagebox.showerror("DupGUI", self._i18n.t("msg_open_failed", error=str(e)))
+
+    def _open_selected_file_folder(self) -> None:
+        p = self._selected_file_path()
+        if p is None:
+            messagebox.showinfo("DupGUI", self._i18n.t("msg_no_file_selected"))
+            return
+        try:
+            if os.name == "nt":
+                subprocess.run(["explorer", "/select,", str(p)], check=False)
+            else:
+                opener = "open" if sys.platform == "darwin" else "xdg-open"
+                subprocess.run([opener, str(p.parent)], check=False)
+        except Exception as e:
+            messagebox.showerror("DupGUI", self._i18n.t("msg_open_failed", error=str(e)))
 
     def _selected_groups_for_action(self) -> list[DuplicateGroup]:
         return [g for g in self._groups if g.kept_path and len(g.files) > 1]
