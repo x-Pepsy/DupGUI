@@ -9,6 +9,7 @@ class TestI18n(unittest.TestCase):
         self.assertEqual(i18n.t("menu_settings"), "Settings")
         self.assertEqual(i18n.t("menu_export_report_json"), "Export JSON report…")
         self.assertEqual(i18n.t("dlg_export_json"), "Export JSON report")
+        self.assertEqual(i18n.t("recoverable_part", size="1 KB"), " Recoverable space: 1 KB.")
 
     def test_spanish_translation(self):
         i18n = I18n("es")

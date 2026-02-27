@@ -442,7 +442,15 @@ class DupGUIApp(tk.Tk):
         self._render_groups()
 
         errors_part = self._i18n.t("errors_part", errors=len(result.errors)) if result.errors else ""
-        msg = self._i18n.t("status_found_groups", groups=len(self._groups), files=result.scanned_files, errors_part=errors_part)
+        recoverable_bytes = sum(g.duplicates_size for g in self._groups)
+        recoverable_part = self._i18n.t("recoverable_part", size=_human_size(recoverable_bytes)) if recoverable_bytes else ""
+        msg = self._i18n.t(
+            "status_found_groups",
+            groups=len(self._groups),
+            files=result.scanned_files,
+            recoverable_part=recoverable_part,
+            errors_part=errors_part,
+        )
         self._set_status(msg)
 
         if result.errors:
@@ -569,12 +577,25 @@ class DupGUIApp(tk.Tk):
         path = Path(p)
         with path.open("w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(["group_digest", "file_size", "keep", "root", "path", "mtime"])
-            for g in self._groups:
+            w.writerow(["group_index", "group_digest", "group_file_count", "file_size", "duplicates_size", "kept_path", "keep", "root", "path", "mtime"])
+            for group_index, g in enumerate(self._groups, start=1):
                 kept = g.kept_path
                 size = g.files[0].size if g.files else 0
                 for fe in g.files:
-                    w.writerow([g.digest, size, self._i18n.t("keep_yes") if kept and fe.path == kept else "", fe.root_label, str(fe.path), fe.mtime.isoformat()])
+                    w.writerow(
+                        [
+                            group_index,
+                            g.digest,
+                            len(g.files),
+                            size,
+                            g.duplicates_size,
+                            str(g.kept_path) if g.kept_path else "",
+                            self._i18n.t("keep_yes") if kept and fe.path == kept else "",
+                            fe.root_label,
+                            str(fe.path),
+                            fe.mtime.isoformat(),
+                        ]
+                    )
         self._set_status(self._i18n.t("status_exported", path=path))
 
     def _export_report_json(self) -> None:
