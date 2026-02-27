@@ -54,6 +54,8 @@ class DupGUIApp(tk.Tk):
         self._events: queue.Queue[tuple[str, object]] = queue.Queue()
 
         self._groups: list[DuplicateGroup] = []
+        self._groups_view: list[DuplicateGroup] = []
+        self._group_by_iid: dict[str, DuplicateGroup] = {}
         self._selected_group: DuplicateGroup | None = None
 
         self._roots: list[RootSpec] = []
@@ -66,6 +68,8 @@ class DupGUIApp(tk.Tk):
         self._min_size_kb_var = tk.StringVar(value="1")
         self._exts_var = tk.StringVar(value="")
         self._exclude_var = tk.StringVar(value="")
+        self._group_filter_var = tk.StringVar(value="")
+        self._group_filter_after_id: str | None = None
 
         self._outer: ttk.Frame | None = None
         self._rebuild_ui()
@@ -227,6 +231,12 @@ class DupGUIApp(tk.Tk):
 
         groups_box = ttk.Labelframe(left, text=self._i18n.t("groups_title"), padding=6)
         groups_box.pack(fill=BOTH, expand=True)
+
+        groups_filter = ttk.Frame(groups_box)
+        groups_filter.pack(fill=X, pady=(0, 6))
+        ttk.Label(groups_filter, text=self._i18n.t("group_filter")).pack(side=LEFT)
+        ttk.Entry(groups_filter, textvariable=self._group_filter_var).pack(side=LEFT, fill=X, expand=True, padx=(6, 0))
+        self._group_filter_var.trace_add("write", lambda *_: self._schedule_group_filter())
 
         self._groups_tree = ttk.Treeview(
             groups_box,
@@ -392,6 +402,8 @@ class DupGUIApp(tk.Tk):
         self._groups_tree.delete(*self._groups_tree.get_children())
         self._files_tree.delete(*self._files_tree.get_children())
         self._groups = []
+        self._groups_view = []
+        self._group_by_iid = {}
         self._selected_group = None
 
         def progress(stage: str, cur: int, tot: int, msg: str) -> None:
@@ -439,7 +451,7 @@ class DupGUIApp(tk.Tk):
 
         self._groups = list(result.groups)
         self._apply_keep_rule()
-        self._render_groups()
+        self._apply_group_filter()
 
         errors_part = self._i18n.t("errors_part", errors=len(result.errors)) if result.errors else ""
         recoverable_bytes = sum(g.duplicates_size for g in self._groups)
@@ -468,26 +480,49 @@ class DupGUIApp(tk.Tk):
         if self._selected_group:
             self._render_files(self._selected_group)
 
+    def _schedule_group_filter(self) -> None:
+        if self._group_filter_after_id is not None:
+            self.after_cancel(self._group_filter_after_id)
+        self._group_filter_after_id = self.after(200, self._apply_group_filter)
+
+    def _apply_group_filter(self) -> None:
+        self._group_filter_after_id = None
+        q = self._group_filter_var.get().strip().lower()
+        if not q:
+            self._groups_view = list(self._groups)
+        else:
+            filtered: list[DuplicateGroup] = []
+            for g in self._groups:
+                if q in g.digest.lower():
+                    filtered.append(g)
+                    continue
+                if any(q in str(f.path).lower() for f in g.files):
+                    filtered.append(g)
+            self._groups_view = filtered
+        self._selected_group = None
+        self._files_tree.delete(*self._files_tree.get_children())
+        self._render_groups()
+
     def _render_groups(self) -> None:
         self._groups_tree.delete(*self._groups_tree.get_children())
-        for idx, g in enumerate(self._groups, start=1):
+        self._group_by_iid = {}
+        if not self._groups_view:
+            self._groups_view = list(self._groups)
+        for g in self._groups_view:
             kept = str(g.kept_path) if g.kept_path else ""
             size = g.files[0].size if g.files else 0
-            self._groups_tree.insert(
-                "",
-                END,
-                iid=str(idx),
-                values=(len(g.files), _human_size(size), _human_size(g.duplicates_size), kept),
-            )
+            iid = g.digest
+            self._group_by_iid[iid] = g
+            self._groups_tree.insert("", END, iid=iid, values=(len(g.files), _human_size(size), _human_size(g.duplicates_size), kept))
 
     def _on_group_selected(self) -> None:
         sel = self._groups_tree.selection()
         if not sel:
             return
-        idx = int(sel[0]) - 1
-        if idx < 0 or idx >= len(self._groups):
+        iid = sel[0]
+        g = self._group_by_iid.get(iid)
+        if g is None:
             return
-        g = self._groups[idx]
         self._selected_group = g
         self._render_files(g)
 
