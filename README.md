@@ -116,11 +116,18 @@ python -m unittest discover -s tests -p "test_*.py" -v
    python -m pip install --upgrade pyinstaller
    ```
 
-2. Build the executable (single-file, no console window):
+2. Generate the Windows icon (from `assets/icon.png` → `assets/icon.ico`):
 
    ```powershell
-   python -m PyInstaller --noconfirm --clean --onefile --windowed --name DupGUI main.py
+   python -m pip install --upgrade pillow
+   python tools\make_icon.py
    ```
 
-3. Output location:
+3. Build the executable (single-file, no console window):
+
+   ```powershell
+   python -m PyInstaller --noconfirm --clean --onefile --windowed --name DupGUI --icon assets\icon.ico main.py
+   ```
+
+4. Output location:
    - `dist\DupGUI.exe`
