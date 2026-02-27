@@ -76,13 +76,21 @@ class DupGUIApp(tk.Tk):
             self._outer = None
         self._build_menu()
         self._build_layout()
-        self._roots_list.delete(0, END)
-        for r in sorted(self._roots, key=lambda rr: rr.priority):
-            self._roots_list.insert(END, r.label)
+        self._normalize_roots()
+        self._render_roots_list()
         self._render_groups()
         if self._selected_group:
             self._render_files(self._selected_group)
         self._set_status(self._i18n.t("status_ready"))
+
+    def _normalize_roots(self) -> None:
+        self._roots = sorted(self._roots, key=lambda r: r.priority)
+        self._roots = [replace(r, priority=i) for i, r in enumerate(self._roots)]
+
+    def _render_roots_list(self) -> None:
+        self._roots_list.delete(0, END)
+        for r in self._roots:
+            self._roots_list.insert(END, r.label)
 
     def _on_language_change(self) -> None:
         if self._worker_thread and self._worker_thread.is_alive():
@@ -164,6 +172,8 @@ class DupGUIApp(tk.Tk):
         ttk.Button(roots_btns, text=self._i18n.t("add_folder"), command=self._add_folder).pack(fill=X, pady=(0, 6))
         ttk.Button(roots_btns, text=self._i18n.t("add_drive"), command=self._add_drive).pack(fill=X, pady=(0, 6))
         ttk.Button(roots_btns, text=self._i18n.t("remove"), command=self._remove_root).pack(fill=X)
+        ttk.Button(roots_btns, text=self._i18n.t("move_up"), command=lambda: self._move_root(-1)).pack(fill=X, pady=(6, 0))
+        ttk.Button(roots_btns, text=self._i18n.t("move_down"), command=lambda: self._move_root(1)).pack(fill=X, pady=(6, 0))
 
         opts = ttk.Labelframe(top, text=self._i18n.t("options"), padding=10)
         opts.pack(side=RIGHT, fill=X)
@@ -279,7 +289,8 @@ class DupGUIApp(tk.Tk):
         path = Path(p)
         label = str(path)
         self._roots.append(RootSpec(path=path, label=label, priority=len(self._roots)))
-        self._roots_list.insert(END, label)
+        self._normalize_roots()
+        self._render_roots_list()
 
     def _add_drive(self) -> None:
         drives = _list_windows_drives()
@@ -301,7 +312,8 @@ class DupGUIApp(tk.Tk):
             path = Path(var.get())
             label = str(path)
             self._roots.append(RootSpec(path=path, label=label, priority=len(self._roots)))
-            self._roots_list.insert(END, label)
+            self._normalize_roots()
+            self._render_roots_list()
 
         btns = ttk.Frame(dlg)
         btns.pack(padx=10, pady=(0, 10), fill=X)
@@ -313,9 +325,22 @@ class DupGUIApp(tk.Tk):
         if not sel:
             return
         idx = sel[0]
-        self._roots_list.delete(idx)
         del self._roots[idx]
+        self._normalize_roots()
+        self._render_roots_list()
+
+    def _move_root(self, delta: int) -> None:
+        sel = list(self._roots_list.curselection())
+        if not sel:
+            return
+        idx = sel[0]
+        new_idx = idx + delta
+        if new_idx < 0 or new_idx >= len(self._roots):
+            return
+        self._roots[idx], self._roots[new_idx] = self._roots[new_idx], self._roots[idx]
         self._roots = [replace(r, priority=i) for i, r in enumerate(self._roots)]
+        self._render_roots_list()
+        self._roots_list.selection_set(new_idx)
 
     def _start_scan(self) -> None:
         if self._worker_thread and self._worker_thread.is_alive():
