@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import queue
 import threading
 from dataclasses import replace
@@ -110,6 +111,7 @@ class DupGUIApp(tk.Tk):
         menu = tk.Menu(self)
         file_menu = tk.Menu(menu, tearoff=False)
         file_menu.add_command(label=self._i18n.t("menu_export_report"), command=self._export_report)
+        file_menu.add_command(label=self._i18n.t("menu_export_report_json"), command=self._export_report_json)
         file_menu.add_separator()
         file_menu.add_command(label=self._i18n.t("menu_undo_move"), command=self._undo_from_log)
         file_menu.add_separator()
@@ -573,6 +575,43 @@ class DupGUIApp(tk.Tk):
                 size = g.files[0].size if g.files else 0
                 for fe in g.files:
                     w.writerow([g.digest, size, self._i18n.t("keep_yes") if kept and fe.path == kept else "", fe.root_label, str(fe.path), fe.mtime.isoformat()])
+        self._set_status(self._i18n.t("status_exported", path=path))
+
+    def _export_report_json(self) -> None:
+        if not self._groups:
+            messagebox.showinfo("DupGUI", self._i18n.t("msg_no_results_export"))
+            return
+        p = filedialog.asksaveasfilename(
+            title=self._i18n.t("dlg_export_json"),
+            defaultextension=".json",
+            filetypes=[("JSON", "*.json")],
+        )
+        if not p:
+            return
+        path = Path(p)
+        payload = {
+            "exported_at": datetime.now().isoformat(timespec="seconds"),
+            "groups": [
+                {
+                    "digest": g.digest,
+                    "file_size": g.files[0].size if g.files else 0,
+                    "duplicates_size": g.duplicates_size,
+                    "kept_path": str(g.kept_path) if g.kept_path else None,
+                    "files": [
+                        {
+                            "path": str(f.path),
+                            "root": f.root_label,
+                            "size": f.size,
+                            "mtime": f.mtime.isoformat(),
+                            "keep": bool(g.kept_path and f.path == g.kept_path),
+                        }
+                        for f in g.files
+                    ],
+                }
+                for g in self._groups
+            ],
+        }
+        path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         self._set_status(self._i18n.t("status_exported", path=path))
 
     def _undo_from_log(self) -> None:

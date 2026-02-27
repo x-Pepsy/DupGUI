@@ -7,6 +7,8 @@ class TestI18n(unittest.TestCase):
     def test_english_translation(self):
         i18n = I18n("en")
         self.assertEqual(i18n.t("menu_settings"), "Settings")
+        self.assertEqual(i18n.t("menu_export_report_json"), "Export JSON report…")
+        self.assertEqual(i18n.t("dlg_export_json"), "Export JSON report")
 
     def test_spanish_translation(self):
         i18n = I18n("es")
