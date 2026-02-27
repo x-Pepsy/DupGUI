@@ -90,7 +90,10 @@ def execute_plan(plan: OpLog) -> OpLog:
                 if not src.exists():
                     executed.append(OpItem(**{**asdict(item), "status": "skipped", "error": "sorgente inesistente"}))
                     continue
-                src.unlink()
+                if os.name == "nt":
+                    _trash_windows(src)
+                else:
+                    src.unlink()
                 executed.append(OpItem(**{**asdict(item), "status": "done"}))
             elif item.kind == "hardlink_replace":
                 src = Path(item.src)
@@ -124,6 +127,44 @@ def execute_plan(plan: OpLog) -> OpLog:
             executed.append(OpItem(**{**asdict(item), "status": "error", "error": str(e)}))
 
     return OpLog(created_at=plan.created_at, items=executed)
+
+
+def _trash_windows(path: Path) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    FO_DELETE = 3
+    FOF_SILENT = 0x0004
+    FOF_NOCONFIRMATION = 0x0010
+    FOF_ALLOWUNDO = 0x0040
+    FOF_NOERRORUI = 0x0400
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [
+            ("hwnd", wintypes.HWND),
+            ("wFunc", wintypes.UINT),
+            ("pFrom", wintypes.LPCWSTR),
+            ("pTo", wintypes.LPCWSTR),
+            ("fFlags", wintypes.WORD),
+            ("fAnyOperationsAborted", wintypes.BOOL),
+            ("hNameMappings", wintypes.LPVOID),
+            ("lpszProgressTitle", wintypes.LPCWSTR),
+        ]
+
+    p_from = str(path) + "\0\0"
+    op = SHFILEOPSTRUCTW()
+    op.hwnd = None
+    op.wFunc = FO_DELETE
+    op.pFrom = p_from
+    op.pTo = None
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
+    op.fAnyOperationsAborted = False
+    op.hNameMappings = None
+    op.lpszProgressTitle = None
+
+    ret = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if ret != 0 or bool(op.fAnyOperationsAborted):
+        raise OSError(ret, f"Impossibile spostare nel Cestino: {path}")
 
 
 def write_log(plan: OpLog, directory: Path) -> Path:
